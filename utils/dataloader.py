@@ -1,0 +1,89 @@
+import os
+import random
+import cv2
+import numpy as np
+import torch
+from torch.utils.data import Dataset, DataLoader
+
+class DIV2KDataset(Dataset):
+    def __init__(self, hr_dir, lr_dir, scale=8, lr_patch_size=16, is_train=True):
+        super().__init__()
+        self.hr_dir = hr_dir
+        self.lr_dir = lr_dir
+        self.scale = scale
+        self.lr_patch_size = lr_patch_size
+        self.is_train = is_train
+
+        self.hr_paths = sorted([os.path.join(hr_dir, f) for f in os.listdir(hr_dir) if f.endswith('.png')])
+        self.lr_paths = sorted([os.path.join(lr_dir, f) for f in os.listdir(lr_dir) if f.endswith('.png')])
+
+        assert len(self.hr_paths) == len(self.lr_paths), "Number of HR and LR images must be the same."
+
+    def __len__(self):
+        return len(self.hr_paths)
+
+    def __getitem__(self, idx):
+        hr_path = self.hr_paths[idx]
+        lr_path = self.lr_paths[idx]
+
+        hr_image = cv2.imread(hr_path)
+        hr_image = cv2.cvtColor(hr_image, cv2.COLOR_BGR2RGB)
+
+        lr_image = cv2.imread(lr_path)
+        lr_image = cv2.cvtColor(lr_image, cv2.COLOR_BGR2RGB)
+
+        if self.is_train:
+            # Random crop for training
+            hr_h, hr_w, _ = hr_image.shape
+            lr_h, lr_w, _ = lr_image.shape
+
+            lr_patch_size = self.lr_patch_size
+            hr_patch_size = lr_patch_size * self.scale
+
+            # Randomly select the top-left corner for the LR patch
+            lr_x = random.randint(0, lr_w - lr_patch_size)
+            lr_y = random.randint(0, lr_h - lr_patch_size)
+
+            # Corresponding top-left corner for the HR patch
+            hr_x = lr_x * self.scale
+            hr_y = lr_y * self.scale
+            hr_patch_size = self.lr_patch_size * self.scale
+
+            lr_crop = lr_image[lr_y:lr_y + lr_patch_size, lr_x:lr_x + lr_patch_size]
+            hr_crop = hr_image[hr_y:hr_y + hr_patch_size, hr_x:hr_x + hr_patch_size]
+
+            # Augmentation
+            lr_crop, hr_crop = self.augment(lr_crop, hr_crop)    
+
+        else:
+            # For validation/testing, we use the whole image
+            lr_crop, hr_crop = lr_image, hr_image
+
+        # Convert to tensor and normalize to [0, 1]
+        lr_tensor = self.to_tensor(lr_crop)
+        hr_tensor = self.to_tensor(hr_crop)
+        
+        return lr_tensor, hr_tensor
+
+    def augment(self, lr, hr):
+        # Random horizontal flip
+        if random.random() > 0.5:
+            lr = cv2.flip(lr, 1)
+            hr = cv2.flip(hr, 1)
+
+        # Random rotation (90 degrees)
+        rot = random.randint(0, 3) 
+        if rot > 0:
+            lr = np.rot90(lr, k=rot)
+            hr = np.rot90(hr, k=rot)
+
+        return lr, hr
+
+    def to_tensor(self, img):
+        """Convert a numpy image (H, W, C) to a PyTorch tensor (C, H, W) and normalize to [0, 1]."""
+        # Ensure contiguous array after potential numpy rotation
+        img = np.ascontiguousarray(img)
+
+        # Transpose axes from (H, W, C) to (C, H, W)
+        tensor = torch.from_numpy(img.transpose((2, 0, 1))).float() / 255.0
+        return tensor
