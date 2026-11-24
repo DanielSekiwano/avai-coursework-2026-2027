@@ -6,31 +6,39 @@ import torch
 from torch.utils.data import Dataset, DataLoader
 
 class DIV2KDataset(Dataset):
-    def __init__(self, hr_dir, lr_dir, scale=8, lr_patch_size=16, is_train=True):
+    def __init__(self, hr_dir, lr_dir, scale=8, lr_patch_size=24, is_train=True, repeat=4):
         super().__init__()
-        self.hr_dir = hr_dir
-        self.lr_dir = lr_dir
         self.scale = scale
         self.lr_patch_size = lr_patch_size
         self.is_train = is_train
+        self.repeat = repeat if is_train else 1
 
         self.hr_paths = sorted([os.path.join(hr_dir, f) for f in os.listdir(hr_dir) if f.endswith('.png')])
         self.lr_paths = sorted([os.path.join(lr_dir, f) for f in os.listdir(lr_dir) if f.endswith('.png')])
-
         assert len(self.hr_paths) == len(self.lr_paths), "Number of HR and LR images must be the same."
 
+        # Pre-load and mod-crop training images into RAM once
+        self.cached_pairs = None
+        if self.is_train:
+            self.cached_pairs = []
+            for lr_p, hr_p in zip(self.lr_paths, self.hr_paths):
+                lr_img = cv2.cvtColor(cv2.imread(lr_p), cv2.COLOR_BGR2RGB)
+                hr_img = cv2.cvtColor(cv2.imread(hr_p), cv2.COLOR_BGR2RGB)
+                lr_h, lr_w, _ = lr_img.shape
+                self.cached_pairs.append((lr_img, hr_img[:lr_h * self.scale, :lr_w * self.scale]))
+
     def __len__(self):
-        return len(self.hr_paths)
+        return len(self.hr_paths) * self.repeat
 
     def __getitem__(self, idx):
-        hr_path = self.hr_paths[idx]
-        lr_path = self.lr_paths[idx]
-
-        hr_image = cv2.imread(hr_path)
-        hr_image = cv2.cvtColor(hr_image, cv2.COLOR_BGR2RGB)
-
-        lr_image = cv2.imread(lr_path)
-        lr_image = cv2.cvtColor(lr_image, cv2.COLOR_BGR2RGB)
+        base_idx = idx % len(self.hr_paths)
+        if self.cached_pairs is not None:
+            lr_image, hr_image = self.cached_pairs[base_idx]
+        else:
+            hr_image = cv2.cvtColor(cv2.imread(self.hr_paths[base_idx]), cv2.COLOR_BGR2RGB)
+            lr_image = cv2.cvtColor(cv2.imread(self.lr_paths[base_idx]), cv2.COLOR_BGR2RGB)
+            lr_h, lr_w, _ = lr_image.shape
+            hr_image = hr_image[:lr_h * self.scale, :lr_w * self.scale]
 
         if self.is_train:
             # Random crop for training
@@ -41,8 +49,11 @@ class DIV2KDataset(Dataset):
             hr_patch_size = lr_patch_size * self.scale
 
             # Randomly select the top-left corner for the LR patch
-            lr_x = random.randint(0, lr_w - lr_patch_size)
-            lr_y = random.randint(0, lr_h - lr_patch_size)
+            # Capping max LR coords so not out of range when scaled up
+            max_lr_x = min(lr_w, hr_w // self.scale) - lr_patch_size
+            max_lr_y = min(lr_h, hr_h // self.scale) - lr_patch_size
+            lr_x = random.randint(0, max_lr_x)
+            lr_y = random.randint(0, max_lr_y)
 
             # Corresponding top-left corner for the HR patch
             hr_x = lr_x * self.scale

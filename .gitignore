@@ -1,2 +1,8 @@
 data/
 weights/
+__pycache__/
+*.py[cod]
+*.pth
+logs/
+experiments/
+results/**/*.png

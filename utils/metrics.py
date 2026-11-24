@@ -28,18 +28,23 @@ class SREvaluator:
             dict: A dictionary containing the computed PSNR, SSIM, and LPIPS values.
         """
         # Ensure the tensors are on the correct device
-        sr_tensor = sr_tensor.to(self.device)
-        hr_tensor = hr_tensor.to(self.device)
+        sr_tensor = sr_tensor.to(self.device).clamp(0.0, 1.0)
+        hr_tensor = hr_tensor.to(self.device).clamp(0.0, 1.0)
 
-        # PyTorch requires gradients for LPIPS backprop if used as loss, but here we just want the metric values, so we disable gradients
+        # We just want the metric values, so we disable gradients
         with torch.no_grad():
-            psnr_val = self.psnr(sr_tensor, hr_tensor)
-            ssim_val = self.ssim(sr_tensor, hr_tensor)
-            lpips_val = self.lpips(sr_tensor, hr_tensor)
+            psnr_val = self.psnr(sr_tensor, hr_tensor).item()
+            ssim_val = self.ssim(sr_tensor, hr_tensor).item()
+            lpips_val = self.lpips(sr_tensor, hr_tensor).item()
+
+            # Reset state to avoid accumulation in VRAM
+            self.psnr.reset()
+            self.ssim.reset()
+            self.lpips.reset()
 
         return {
-            'PSNR': psnr_val.item(),
-            'SSIM': ssim_val.item(),
-            'LPIPS': lpips_val.item()
+            'PSNR': psnr_val,
+            'SSIM': ssim_val,
+            'LPIPS': lpips_val
         }
         

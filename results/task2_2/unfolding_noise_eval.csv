@@ -1,0 +1,9 @@
+tag,model,weights,scale,noise_level,model_sigma,avg_psnr,avg_ssim,avg_lpips
+unfolding_clean,unfolding,scale8_noise0.0_best_psnr.pth,8,0.00,0.00,25.1557,0.682478,0.453810
+unfolding_clean,unfolding,scale8_noise0.0_best_psnr.pth,8,0.02,0.00,23.7899,0.605588,0.682542
+unfolding_clean,unfolding,scale8_noise0.0_best_psnr.pth,8,0.05,0.00,20.6284,0.426524,0.810051
+unfolding_clean,unfolding,scale8_noise0.0_best_psnr.pth,8,0.10,0.00,16.5573,0.250084,0.873762
+unfolding_adapted,unfolding,scale8_noisemax0.10_best_psnr.pth,8,0.00,0.00,24.9938,0.677181,0.468382
+unfolding_adapted,unfolding,scale8_noisemax0.10_best_psnr.pth,8,0.02,0.02,24.5833,0.661192,0.495872
+unfolding_adapted,unfolding,scale8_noisemax0.10_best_psnr.pth,8,0.05,0.05,23.7272,0.633153,0.544614
+unfolding_adapted,unfolding,scale8_noisemax0.10_best_psnr.pth,8,0.10,0.10,22.5563,0.596035,0.611755
