@@ -1,0 +1,2 @@
+tag,model,weights,scale,noise_level,model_sigma,avg_psnr,avg_ssim,avg_lpips
+hat_x16_adapted,hat,scale16_noise0.0_best_psnr.pth,16,0.00,0.00,22.4765,0.595659,0.618175

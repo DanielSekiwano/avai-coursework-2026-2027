@@ -4,12 +4,13 @@ import cv2
 import numpy as np
 import torch
 from torch.utils.data import Dataset, DataLoader
+import torch.nn.functional as F
 
 class DIV2KDataset(Dataset):
-    def __init__(self, hr_dir, lr_dir, scale=8, lr_patch_size=24, is_train=True, repeat=4):
+    def __init__(self, hr_dir, lr_dir, scale=8, lr_patch_size=None, is_train=True, repeat=4):
         super().__init__()
         self.scale = scale
-        self.lr_patch_size = lr_patch_size
+        self.lr_patch_size = lr_patch_size if lr_patch_size else (192 // scale)
         self.is_train = is_train
         self.repeat = repeat if is_train else 1
 
@@ -24,8 +25,29 @@ class DIV2KDataset(Dataset):
             for lr_p, hr_p in zip(self.lr_paths, self.hr_paths):
                 lr_img = cv2.cvtColor(cv2.imread(lr_p), cv2.COLOR_BGR2RGB)
                 hr_img = cv2.cvtColor(cv2.imread(hr_p), cv2.COLOR_BGR2RGB)
-                lr_h, lr_w, _ = lr_img.shape
-                self.cached_pairs.append((lr_img, hr_img[:lr_h * self.scale, :lr_w * self.scale]))
+                lr_img, hr_img = self._prepare_pair(lr_img, hr_img)
+                self.cached_pairs.append((lr_img, hr_img))
+
+    def _prepare_pair(self, lr_img, hr_img):
+        # Further downscale x8 LR images when scale > 8
+        if self.scale > 8:
+            assert self.scale % 8 == 0, "Scale must be a multiple of 8 for x8 LR inputs."
+            extra = self.scale // 8
+            target_h = min(lr_img.shape[0], hr_img.shape[0] // 8) // extra
+            target_w = min(lr_img.shape[1], hr_img.shape[1] // 8) // extra
+
+            # Pre-crop x8 LR to exact multiple of extra to avoid half-pixel shift
+            lr_img = lr_img[:target_h * extra, :target_w * extra]
+            lr_t = torch.from_numpy(lr_img.transpose(2, 0, 1)).unsqueeze(0).float()
+            lr_t = F.interpolate(
+                lr_t, size=(target_h, target_w),
+                mode='bicubic', align_corners=False, antialias=True
+            ).clamp(0.0, 255.0).round()
+            lr_img = lr_t.squeeze(0).permute(1, 2, 0).byte().numpy()
+
+        lr_h, lr_w, _ = lr_img.shape
+        hr_img = hr_img[:lr_h * self.scale, :lr_w * self.scale]
+        return lr_img, hr_img
 
     def __len__(self):
         return len(self.hr_paths) * self.repeat
@@ -37,8 +59,9 @@ class DIV2KDataset(Dataset):
         else:
             hr_image = cv2.cvtColor(cv2.imread(self.hr_paths[base_idx]), cv2.COLOR_BGR2RGB)
             lr_image = cv2.cvtColor(cv2.imread(self.lr_paths[base_idx]), cv2.COLOR_BGR2RGB)
-            lr_h, lr_w, _ = lr_image.shape
-            hr_image = hr_image[:lr_h * self.scale, :lr_w * self.scale]
+            
+            # Downscale and mod-crop HR to exact HR multiple if scale > 8
+            lr_image, hr_image = self._prepare_pair(lr_image, hr_image)
 
         if self.is_train:
             # Random crop for training

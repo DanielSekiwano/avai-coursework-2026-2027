@@ -1,0 +1,2 @@
+tag,model,weights,scale,noise_level,model_sigma,avg_psnr,avg_ssim,avg_lpips
+bicubic_x16,bicubic,none,16,0.00,0.00,21.4695,0.565819,0.718024

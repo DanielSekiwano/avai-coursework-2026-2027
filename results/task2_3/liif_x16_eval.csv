@@ -1,0 +1,3 @@
+tag,model,weights,scale,noise_level,model_sigma,avg_psnr,avg_ssim,avg_lpips
+liif_x16_zeroshot,liif,scale8_noise0.0_best_psnr.pth,16,0.00,0.00,22.5070,0.597072,0.602752
+liif_x16_adapted,liif,scale16_noise0.0_best_psnr.pth,16,0.00,0.00,22.4828,0.598339,0.589872

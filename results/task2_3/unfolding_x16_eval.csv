@@ -1,0 +1,3 @@
+tag,model,weights,scale,noise_level,model_sigma,avg_psnr,avg_ssim,avg_lpips
+unfolding_x16_zeroshot,unfolding,scale8_noise0.0_best_psnr.pth,16,0.00,0.00,21.8010,0.572818,0.667286
+unfolding_x16_adapted,unfolding,scale16_noise0.0_best_psnr.pth,16,0.00,0.00,22.4229,0.596714,0.596786

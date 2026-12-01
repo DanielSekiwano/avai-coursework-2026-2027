@@ -10,17 +10,20 @@ import torch.nn.functional as F
 import torch.optim as optim
 from torch.utils.data import DataLoader
 import torchvision.utils as vutils
+import lpips
 
 from utils.dataloader import DIV2KDataset
 from utils.metrics import SREvaluator
 from models.deep_unfolding import DeepUnfoldingPGD
 from models.liif import LIIF, sample_hr_coords
+from models.hat import CompactHAT
+from models.nafnet import NAFNetSR
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Train Super-Resolution Models")
 
     # Model configuration
-    parser.add_argument('--model', type=str, required=True, choices=['unfolding', 'liif', 'challenge'],
+    parser.add_argument('--model', type=str, required=True, choices=['unfolding', 'liif', 'hat', 'nafnet'],
                         help="Which model architecture to train")
     parser.add_argument('--run_name', type=str, default=None,
                         help="Subfolder inside save_dir (defaults to <model>_x<scale>_noise<noise>)")
@@ -42,7 +45,10 @@ def parse_args():
     parser.add_argument('--val_every', type=int, default=5, help="Validate every N epochs")
     parser.add_argument('--no_amp', action='store_true', help="Disable FP16 mixed precision")
     parser.add_argument('--num_samples', type=int, default=2304, help="HR coords sampled per patch for LIIF training")
-
+    parser.add_argument('--lpips_weight', type=float, default=0.0,
+                        help="Perceptual LPIPS loss weight (0.0 = pure L1, backwards compatible)")
+    parser.add_argument('--lpips_net', type=str, default='vgg', choices=['vgg', 'alex'],
+                        help="Backbone for training perceptual loss (default: vgg to separate from alex eval)")
     # Paths
     parser.add_argument('--train_hr', type=str, default='./data/train/DIV2K_train_HR')
     parser.add_argument('--train_lr', type=str, default='./data/train/DIV2K_train_LR_x8')
@@ -59,7 +65,7 @@ def forward_model(model, args, input_lr, hr_size, sigma=None):
         return model(input_lr, sigma=s, hr_size=hr_size)
     if args.model == 'liif':
         return model(input_lr, out_size=hr_size, sigma=s)
-    return model(input_lr)
+    return model(input_lr, hr_size=hr_size)
 
 def save_comparison_strip(lr_img, pred_hr, target_hr, out_path, crop=512):
     """Saves horizontal [Bicubic | Prediction | Ground Truth] centre crop"""
@@ -109,14 +115,21 @@ def train(args):
         model = DeepUnfoldingPGD(scale=args.scale, num_stages=8, base_ch=48).to(device)
     elif args.model == 'liif':
         model = LIIF(scale=args.scale).to(device)
-    elif args.model == 'challenge':
-        model = nn.Identity()  # Placeholder for actual challenge model
+    elif args.model == 'hat':
+        model = CompactHAT(scale=args.scale).to(device)
+    elif args.model == 'nafnet':
+        model = NAFNetSR(scale=args.scale).to(device)
     else:
         raise ValueError(f"Unknown model type: {args.model}")
 
     if args.init_weights:
-        model.load_state_dict(torch.load(args.init_weights, map_location=device, weights_only=True))
+        ckpt = torch.load(args.init_weights, map_location=device, weights_only=True)
+        # Allow partial load when adding a 4th PixelShuffle stage for x16
+        strict = args.model not in ('hat', 'nafnet')
+        missing, unexpected = model.load_state_dict(ckpt, strict=strict)
         print(f"Loaded initial weights: {args.init_weights}", flush=True)
+        if missing or unexpected:
+            print(f"  Partial load | Missing: {missing} | Unexpected: {unexpected}", flush=True)
 
     n_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
     optimizer = optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
@@ -124,6 +137,13 @@ def train(args):
     scaler = torch.amp.GradScaler('cuda', enabled=use_amp)
     criterion = nn.L1Loss().to(device)
     evaluator = SREvaluator(device=device)
+
+    lpips_train_fn = None
+    if args.lpips_weight > 0.0:
+        lpips_train_fn = lpips.LPIPS(net=args.lpips_net).to(device).eval()
+        for p in lpips_train_fn.parameters():
+            p.requires_grad = False
+        print(f"Perceptual loss active: L1 + {args.lpips_weight} * LPIPS({args.lpips_net})", flush=True)
 
     # Save run config immediately
     config = vars(args).copy()
@@ -170,7 +190,7 @@ def train(args):
 
             optimizer.zero_grad(set_to_none=True)
             with torch.amp.autocast('cuda', enabled=use_amp):
-                if args.model == 'liif':
+                if args.model == 'liif' and lpips_train_fn is None:
                     # Sample sparse HR coords per patch for fast training instead of full 192x192 grid
                     coord, cell, gt_rgb = sample_hr_coords(target, num_samples=args.num_samples)
                     output_hr = model(input_lr, coord=coord, cell=cell, sigma=sigma_batch)
@@ -179,6 +199,13 @@ def train(args):
                     # Full-patch prediction otherwise
                     output_hr = forward_model(model, args, input_lr, hr_size=target.shape[-2:], sigma=sigma_batch)
                     loss = criterion(output_hr, target)
+
+            if lpips_train_fn is not None:
+                with torch.amp.autocast('cuda', enabled=False):
+                    pred_norm = output_hr.float().clamp(0.0, 1.0) * 2.0 - 1.0
+                    gt_norm = target.float() * 2.0 - 1.0
+                    p_loss = lpips_train_fn(pred_norm, gt_norm).mean()
+                loss = loss + args.lpips_weight * p_loss
 
             scaler.scale(loss).backward()
             scaler.unscale_(optimizer)

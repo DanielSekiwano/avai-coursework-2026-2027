@@ -1,0 +1,4 @@
+tag,model,weights,scale,noise_level,model_sigma,avg_psnr,avg_ssim,avg_lpips
+unfolding_perceptual,unfolding,scale8_noise0.0_best_lpips.pth,8,0.00,0.00,25.0556,0.674094,0.352778
+liif_perceptual,liif,scale8_noise0.0_best_lpips.pth,8,0.00,0.00,25.0682,0.674741,0.340027
+nafnet_perceptual,nafnet,scale8_noise0.0_best_lpips.pth,8,0.00,0.00,25.0705,0.675525,0.365638

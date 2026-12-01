@@ -12,12 +12,14 @@ from models.liif import LIIF
 from utils.dataloader import DIV2KDataset
 from utils.metrics import SREvaluator
 from models.deep_unfolding import DeepUnfoldingPGD
+from models.hat import CompactHAT
+from models.nafnet import NAFNetSR
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Evaluate Super-Resolution Models")
 
     # Allow parameter-free bicubic baseline without requiring a checkpoint file
-    parser.add_argument('--model', type=str, required=True, choices=['bicubic', 'unfolding', 'liif', 'challenge'])
+    parser.add_argument('--model', type=str, required=True, choices=['bicubic', 'unfolding', 'liif', 'hat', 'nafnet'])
     parser.add_argument('--weights', type=str, default=None, help="Path to .pth file (unused for bicubic)")
     parser.add_argument('--output_dir', type=str, default='./results/task2_2', help="Where to save visual outputs")
     parser.add_argument('--scale', type=int, default=8, help="Downscaling factor")
@@ -26,6 +28,8 @@ def parse_args():
     parser.add_argument('--save_images', action='store_true', help="Flag to save output images to disk")
     parser.add_argument('--noise_level', type=float, default=0.0, help="Synthetic AWGN std dev in [0, 1]")
     parser.add_argument('--log_csv', type=str, default='./results/eval_log.csv', help="CSV path to append eval metrics")
+    parser.add_argument('--model_scale', type=int, default=None,
+                    help='Override model upsample scale (e.g. 8 for zero-shot x16 eval)')
 
     # Evaluation tagging, blind-sigma zero-shot testing, and report crop generation
     parser.add_argument('--tag', type=str, default=None, help="Label for CSV and saved visuals")
@@ -54,8 +58,10 @@ def evaluate(args):
         model = DeepUnfoldingPGD(scale=args.scale, num_stages=8, base_ch=48).to(device)
     elif args.model == 'liif':
         model = LIIF(scale=args.scale).to(device)
-    elif args.model == 'challenge':
-        raise NotImplementedError("Wire Challenge model here once implemented.")
+    elif args.model == 'hat':
+        model = CompactHAT(scale=args.scale).to(device)
+    elif args.model == 'nafnet':
+        model = NAFNetSR(scale=args.model_scale or args.scale).to(device)
     else:
         raise ValueError(f"Unknown model type: {args.model}")
 
@@ -100,7 +106,7 @@ def evaluate(args):
                 elif args.model == 'liif':
                     output_hr = model(input_lr, out_size=target.shape[-2:], sigma=model_sigma)
                 else:
-                    output_hr = model(input_lr)
+                    output_hr = model(input_lr, hr_size=target.shape[-2:])
             output_hr = output_hr.float().clamp(0.0, 1.0)
             metrics = evaluator.evaluate(output_hr, target)
             total_psnr += metrics['PSNR']

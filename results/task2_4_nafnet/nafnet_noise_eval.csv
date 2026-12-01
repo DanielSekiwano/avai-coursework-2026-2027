@@ -1,0 +1,9 @@
+tag,model,weights,scale,noise_level,model_sigma,avg_psnr,avg_ssim,avg_lpips
+nafnet_clean,nafnet,scale8_noise0.0_best_psnr.pth,8,0.00,0.00,25.1986,0.684613,0.449330
+nafnet_clean,nafnet,scale8_noise0.0_best_psnr.pth,8,0.02,0.02,23.9310,0.615338,0.664851
+nafnet_clean,nafnet,scale8_noise0.0_best_psnr.pth,8,0.05,0.05,21.0217,0.453836,0.801291
+nafnet_clean,nafnet,scale8_noise0.0_best_psnr.pth,8,0.10,0.10,17.0674,0.277848,0.865690
+nafnet_adapted,nafnet,scale8_noisemax0.10_best_psnr.pth,8,0.00,0.00,24.9637,0.674896,0.474120
+nafnet_adapted,nafnet,scale8_noisemax0.10_best_psnr.pth,8,0.02,0.02,24.5952,0.661167,0.500679
+nafnet_adapted,nafnet,scale8_noisemax0.10_best_psnr.pth,8,0.05,0.05,23.7941,0.635202,0.542453
+nafnet_adapted,nafnet,scale8_noisemax0.10_best_psnr.pth,8,0.10,0.10,22.6535,0.599820,0.609050
