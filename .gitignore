@@ -4,10 +4,11 @@ __pycache__/
 *.py[cod]
 *.pth
 logs/
-experiments/
 results/**/*.png
 experiments_perceptual/*/visuals/
 experiments_perceptual/*/checkpoints/
-*.pth
-logs/
-__pycache__/
+
+experiments/**
+!experiments/**/
+!experiments/**/*.csv
+!experiments/**/*.json

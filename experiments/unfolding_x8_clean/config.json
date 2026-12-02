@@ -1,0 +1,19 @@
+{
+  "model": "unfolding",
+  "run_name": "unfolding_x8_clean",
+  "scale": 8,
+  "noise_level": 0.0,
+  "epochs": 100,
+  "batch_size": 16,
+  "lr": 0.0002,
+  "val_every": 5,
+  "no_amp": false,
+  "train_hr": "./data/train/DIV2K_train_HR",
+  "train_lr": "./data/train/DIV2K_train_LR_x8",
+  "val_hr": "./data/val/DIV2K_valid_HR",
+  "val_lr": "./data/val/DIV2K_valid_LR_x8",
+  "save_dir": "./experiments",
+  "trainable_params": 1324675,
+  "device": "cuda",
+  "amp": true
+}
