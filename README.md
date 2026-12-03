@@ -24,10 +24,11 @@ Expected under:
 ```
 - ./data/train/DIV2K_train_HR
 - ./data/train/DIV2K_train_LR_x8
--  ./data/val/DIV2K_valid_LR_x8
+- ./data/val/DIV2K_valid_LR_x8
+- ./data/val/DIV2K_valid_HR
 ```
 ## Task Instructions
-CLI interfaces for each task are as follows.
+CLI interfaces for each task are as follows, for `<MODEL>` IN `{unfolding, liif, nafnet}` (`bicubic` available for evaluate.py only), and `<SIGMA>` IN `{0.00, 0.02, 0.05, 0.10}`
 ### Task 2.1: x8 SR
 ```bash
 # Train from scratch (100 epochs, L1 loss, AdamW, FP16 AMP)
@@ -58,13 +59,11 @@ N.B. `run_task2_2.sh` automates this entire sweep.
 ```bash
 # Zero-shot x16 evaluation (add --model_scale 8 for NAFNet)
 python evaluate.py --model <MODEL> --scale 16 [--model_scale 8] \
-    --weights <CLEAN_X8_CKPT> --val_lr <VAL_LR_X16_DIR> \
-    --log_csv results/task2_3/<MODEL>_x16_eval.csv
+    --weights <CLEAN_X8_CKPT> --log_csv results/task2_3/<MODEL>_x16_eval.csv
 
 # x16 adaptation (40 epochs; NAFNet loads x8 trunk strictly=False + new 4th stage)
 python train.py --model <MODEL> --scale 16 --epochs 40 \
-    --init_weights <CLEAN_X8_CKPT> --train_lr <TRAIN_LR_X16_DIR> \
-    --val_lr <VAL_LR_X16_DIR> --run_name <MODEL>_x16_adapted
+    --init_weights <CLEAN_X8_CKPT> --run_name <MODEL>_x16_adapted
 ```
 
 ## Benchmark and Ablation
