@@ -1,0 +1,5 @@
+method,params_M,mean_ms,median_ms,std_ms,peak_vram_MB
+Bicubic,0.0,3.31,3.22,0.35,147.6
+Unfolded PGD,1.32,1813.5,1782.4,199.63,6794.1
+LIIF,1.57,1538.9,1503.61,163.66,579.9
+NAFNet,1.86,423.21,398.7,56.15,3014.4

@@ -12,3 +12,14 @@ experiments/**
 !experiments/**/
 !experiments/**/*.csv
 !experiments/**/*.json
+
+figures/
+make_grid_341.py
+make_grid_342.py
+make_grid_343.py
+make_table_341.py
+make_table_342.py
+make_table_343.py
+plot_noise_342.py
+plot_training_curves_341.py
+results/latency.log

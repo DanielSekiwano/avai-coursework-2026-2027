@@ -16,7 +16,6 @@ from utils.dataloader import DIV2KDataset
 from utils.metrics import SREvaluator
 from models.deep_unfolding import DeepUnfoldingPGD
 from models.liif import LIIF, sample_hr_coords
-from models.hat import CompactHAT
 from models.nafnet import NAFNetSR
 
 def parse_args():
