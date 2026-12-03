@@ -75,5 +75,3 @@ python benchmark_latency.py
 python train.py --model <MODEL> --scale 8 --epochs 25 --lpips_weight 0.05 \
     --lpips_net vgg --init_weights <CLEAN_CKPT> --save_dir ./experiments_perceptual
 ```
-## Report
-See [report.pdf](./report.pdf).
